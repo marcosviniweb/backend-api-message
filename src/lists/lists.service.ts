@@ -1,7 +1,7 @@
 import {
   Injectable,
   NotFoundException,
-  ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateListDto, UpdateListDto, AddContactsDto } from './dto';
@@ -15,6 +15,14 @@ export class ListsService {
       data: {
         ...createListDto,
         createdBy: userId,
+      },
+      include: {
+        creator: {
+          select: { id: true, name: true },
+        },
+        _count: {
+          select: { listContacts: true },
+        },
       },
     });
   }
@@ -71,6 +79,14 @@ export class ListsService {
     return this.prisma.list.update({
       where: { id },
       data: updateListDto,
+      include: {
+        creator: {
+          select: { id: true, name: true },
+        },
+        _count: {
+          select: { listContacts: true },
+        },
+      },
     });
   }
 
@@ -85,24 +101,79 @@ export class ListsService {
   }
 
   async addContacts(listId: number, addContactsDto: AddContactsDto) {
+    // Verificar se a lista existe
     await this.findOne(listId);
 
-    const results = {
-      added: 0,
-      skipped: 0,
-    };
+    // Remover duplicatas do array
+    const uniqueContactIds = [...new Set(addContactsDto.contactIds)];
 
-    for (const contactId of addContactsDto.contactIds) {
-      const contactExists = await this.prisma.contact.findUnique({
-        where: { id: contactId },
+    if (uniqueContactIds.length === 0) {
+      throw new BadRequestException('Nenhum contato válido fornecido');
+    }
+
+    // Verificar quais contatos existem
+    const existingContacts = await this.prisma.contact.findMany({
+      where: {
+        id: { in: uniqueContactIds },
+      },
+      select: { id: true },
+    });
+
+    const existingContactIds = existingContacts.map((c) => c.id);
+    const invalidContactIds = uniqueContactIds.filter(
+      (id) => !existingContactIds.includes(id),
+    );
+
+    // Verificar quais já estão na lista
+    const existingListContacts = await this.prisma.listContact.findMany({
+      where: {
+        listId,
+        contactId: { in: existingContactIds },
+      },
+      select: { contactId: true },
+    });
+
+    const alreadyInListIds = existingListContacts.map((lc) => lc.contactId);
+    const contactsToAdd = existingContactIds.filter(
+      (id) => !alreadyInListIds.includes(id),
+    );
+
+    // Adicionar contatos em batch
+    if (contactsToAdd.length > 0) {
+      await this.prisma.listContact.createMany({
+        data: contactsToAdd.map((contactId) => ({
+          listId,
+          contactId,
+        })),
+        skipDuplicates: true,
       });
+    }
 
-      if (!contactExists) {
-        results.skipped++;
-        continue;
-      }
+    return {
+      added: contactsToAdd.length,
+      skipped: alreadyInListIds.length + invalidContactIds.length,
+      invalidContactIds: invalidContactIds.length > 0 ? invalidContactIds : undefined,
+      alreadyInListIds:
+        alreadyInListIds.length > 0 ? alreadyInListIds : undefined,
+    };
+  }
 
-      const existing = await this.prisma.listContact.findUnique({
+  async removeContact(listId: number, contactId: number) {
+    // Verificar se a lista existe
+    await this.findOne(listId);
+
+    // Verificar se o contato existe
+    const contact = await this.prisma.contact.findUnique({
+      where: { id: contactId },
+    });
+
+    if (!contact) {
+      throw new NotFoundException('Contato não encontrado');
+    }
+
+    // Remover usando o unique constraint diretamente
+    try {
+      await this.prisma.listContact.delete({
         where: {
           listId_contactId: {
             listId,
@@ -110,42 +181,9 @@ export class ListsService {
           },
         },
       });
-
-      if (existing) {
-        results.skipped++;
-        continue;
-      }
-
-      await this.prisma.listContact.create({
-        data: {
-          listId,
-          contactId,
-        },
-      });
-
-      results.added++;
-    }
-
-    return results;
-  }
-
-  async removeContact(listId: number, contactId: number) {
-    const listContact = await this.prisma.listContact.findUnique({
-      where: {
-        listId_contactId: {
-          listId,
-          contactId,
-        },
-      },
-    });
-
-    if (!listContact) {
+    } catch {
       throw new NotFoundException('Contato não encontrado na lista');
     }
-
-    await this.prisma.listContact.delete({
-      where: { id: listContact.id },
-    });
 
     return { message: 'Contato removido da lista com sucesso' };
   }
@@ -155,4 +193,3 @@ export class ListsService {
     return list.contacts;
   }
 }
-
