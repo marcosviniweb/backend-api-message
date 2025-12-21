@@ -21,26 +21,52 @@ Agora é possível importar contatos através de arquivos **Excel (.xlsx, .xls)*
 
 ### Colunas Aceitas (Case-Insensitive)
 
-| Coluna | Sinônimos | Obrigatório |
-|--------|-----------|-------------|
-| **Telefone** | `phone`, `telefone`, `celular`, `whatsapp` | ✅ Sim |
-| **Nome** | `name`, `nome` | ✅ Sim |
-| **Email** | `email`, `e-mail` | ❌ Não |
+| Coluna | Sinônimos | Obrigatório | Descrição |
+|--------|-----------|-------------|-----------|
+| **Telefone** | `phone`, `telefone`, `celular`, `whatsapp` | ❌ Não* | Formato: (94)99999-9999 ou +5594999999999 |
+| **Nome** | `name`, `nome` | ❌ Não* | Nome completo |
+| **Email** | `email`, `e-mail` | ❌ Não | Email válido |
+| **CPF** | `cpf` | ❌ Não | Formato: XXX.XXX.XXX-XX ou apenas números |
+| **Nascimento** | `nasc`, `nascimento`, `data nascimento`, `data de nascimento`, `birthdate`, `birth` | ❌ Não | Formato: DD/MM/YYYY |
+| **Bairro** | `bairro`, `bairro/ vila`, `bairro/vila`, `vila` | ❌ Não | Bairro ou vila |
+| **Rua** | `rua`, `street`, `logradouro` | ❌ Não | Nome da rua |
+| **Endereço** | `endereco`, `endereço`, `address` | ❌ Não | Endereço completo (alternativo a rua) |
+| **Número** | `num`, `nº`, `numero`, `número`, `n`, `n°`, `house number` | ❌ Não | Número da casa |
+| **Cidade** | `cidade`, `city`, `municipio` | ❌ Não | Nome da cidade |
+| **Lote** | `lote`, `lot` | ❌ Não | Número do lote |
 
-### Exemplo de Arquivo CSV
+\* **Pelo menos telefone OU nome deve estar presente**
+
+### Valores Ausentes
+
+O sistema ignora automaticamente valores marcados como:
+- `***`
+- `S/N` ou `s/n` (Sem Número)
+- Campos vazios
+- `N/A` ou `na`
+
+### Exemplo de Arquivo CSV - Formato 1
 
 ```csv
-phone,telefone,name,nome,email
-+5511999999999,,João Silva,,joao@email.com
-,+5511888888888,Maria Santos,,maria@email.com
+NOME,TELEFONE,BAIRRO/ VILA,RUA,Nº,CIDADE
+ADÃO BANDEIRA DOS SANTOS,(94)99296-9373,BAIRRO: RIO VERDE,RUA: RIO VERDE,Nº 56,GOIANÉSIA DO PARÁ
+ALAN DA SILVA SÁ,(94) 98412-2572,***,***,***,GOIANÉSIA DO PARÁ
+```
+
+### Exemplo de Arquivo CSV - Formato 2 (RENDA MAIS)
+
+```csv
+NOME,CPF,NASC,ENDEREÇO,NUM,BAIRRO,TELEFONE,LOTE
+ALZENIRA RODRIGUES MENDES,363.325.002-63,01/03/1963,RUA MARIA CICERA,235,BEIRA RIO,(94)991219531,1
+ERENITA BARBOSA,949.874.672-01,17/10/2004,TRAV AMAZONAS,27,GETAT,94 981251209,2
 ```
 
 ### Exemplo de Arquivo Excel
 
-| phone | name | email |
-|-------|------|-------|
-| +5511999999999 | João Silva | joao@email.com |
-| +5511888888888 | Maria Santos | maria@email.com |
+| NOME | CPF | NASC | ENDEREÇO | NUM | BAIRRO | TELEFONE | LOTE |
+|------|-----|------|----------|-----|--------|----------|------|
+| ALZENIRA RODRIGUES MENDES | 363.325.002-63 | 01/03/1963 | RUA MARIA CICERA | 235 | BEIRA RIO | (94)991219531 | 1 |
+| ERENITA BARBOSA | 949.874.672-01 | 17/10/2004 | TRAV AMAZONAS | 27 | GETAT | 94 981251209 | 2 |
 
 ---
 
@@ -87,15 +113,6 @@ fetch('http://localhost:3000/contacts/import/file', {
 .then(data => console.log(data));
 ```
 
-### Postman
-
-1. Método: `POST`
-2. URL: `http://localhost:3000/contacts/import/file`
-3. Headers: `Authorization: Bearer SEU_TOKEN`
-4. Body: `form-data`
-5. Key: `file` (tipo: File)
-6. Value: Selecione o arquivo Excel/CSV
-
 ---
 
 ## 📤 Resposta da API
@@ -104,38 +121,15 @@ fetch('http://localhost:3000/contacts/import/file', {
 
 ```json
 {
-  "success": 95,
-  "failed": 5,
+  "success": 20,
+  "failed": 2,
   "errors": [
     {
-      "phone": "+5511999999999",
-      "error": "Telefone já cadastrado"
-    },
-    {
-      "phone": "+5511888888888",
+      "phone": "+5594999999999",
+      "name": "João Silva",
       "error": "Telefone já cadastrado"
     }
   ]
-}
-```
-
-### Erro - Arquivo Inválido
-
-```json
-{
-  "statusCode": 400,
-  "message": "Formato de arquivo não suportado. Use CSV ou Excel (.xlsx, .xls)",
-  "error": "Bad Request"
-}
-```
-
-### Erro - Arquivo Vazio
-
-```json
-{
-  "statusCode": 400,
-  "message": "Arquivo vazio ou sem dados válidos",
-  "error": "Bad Request"
 }
 ```
 
@@ -149,39 +143,75 @@ O sistema normaliza automaticamente os telefones:
 
 | Input | Normalizado |
 |-------|-------------|
-| `11999999999` | `+5511999999999` |
-| `(11) 99999-9999` | `+5511999999999` |
-| `+55 11 99999-9999` | `+5511999999999` |
-| `11 99999-9999` | `+5511999999999` |
+| `(94)99999-9999` | `+5594999999999` |
+| `94 99999-9999` | `+5594999999999` |
+| `94999999999` | `+5594999999999` |
+| `5594999999999` | `+5594999999999` |
 
 **Regras**:
-- Remove espaços e caracteres especiais
+- Remove espaços, parênteses e hífens
 - Adiciona código do país (+55) se não tiver
-- Formato final: E.164 (`+5511999999999`)
+- Formato final: E.164 (`+5594999999999`)
+
+### CPF
+
+O sistema normaliza CPF removendo formatação:
+
+| Input | Normalizado |
+|-------|-------------|
+| `363.325.002-63` | `36332500263` |
+| `36332500263` | `36332500263` |
+
+**Armazenado**: Apenas números (sem pontos e hífen)
+
+### Data de Nascimento
+
+O sistema converte para formato ISO:
+
+| Input | Normalizado |
+|-------|-------------|
+| `01/03/1963` | `1963-03-01` |
+| `17/10/2004` | `2004-10-17` |
+| `1963-03-01` | `1963-03-01` (mantém) |
+
+**Formato final**: `YYYY-MM-DD` (ISO 8601)
+
+### Campos de Endereço
+
+- Remove prefixos como "BAIRRO:", "RUA:", "Nº", "COMUNIDADE:"
+- Remove valores marcados como `***` ou `S/N`
+- Armazena no campo `metadata` do contato
 
 ---
 
-## 📊 Metadata Customizada
+## 📊 Estrutura de Dados
 
-Colunas que não são `phone`, `telefone`, `celular`, `whatsapp`, `name`, `nome`, `email` ou `e-mail` são armazenadas como **metadata**:
+### Campos Principais
 
-### Exemplo
-
-**Arquivo**:
-```csv
-phone,name,cidade,cargo,empresa
-+5511999999999,João Silva,São Paulo,Gerente,Empresa XYZ
-```
-
-**Resultado**:
 ```json
 {
-  "phone": "+5511999999999",
-  "name": "João Silva",
+  "phone": "+5594999999999",
+  "name": "ALZENIRA RODRIGUES MENDES",
+  "email": "alzenira@email.com"
+}
+```
+
+### Campos Adicionais (Metadata)
+
+Todos os campos adicionais são armazenados no `metadata`:
+
+```json
+{
+  "phone": "+5594999999999",
+  "name": "ALZENIRA RODRIGUES MENDES",
   "metadata": {
-    "cidade": "São Paulo",
-    "cargo": "Gerente",
-    "empresa": "Empresa XYZ"
+    "cpf": "36332500263",
+    "nasc": "1963-03-01",
+    "bairro": "BEIRA RIO",
+    "endereco": "RUA MARIA CICERA",
+    "numero": "235",
+    "cidade": "GOIANÉSIA DO PARÁ",
+    "lote": "1"
   }
 }
 ```
@@ -193,14 +223,16 @@ phone,name,cidade,cargo,empresa
 ### Arquivo
 - ✅ Formato: CSV, XLSX ou XLS
 - ✅ Tamanho máximo: 10MB
-- ✅ Deve conter pelo menos 1 linha de dados
+- ✅ Deve conter pelo menos 1 linha de dados válidos
 
 ### Dados
-- ✅ Telefone obrigatório
-- ✅ Nome obrigatório
-- ✅ Email opcional
-- ✅ Telefone único (duplicatas são ignoradas)
-- ✅ Formato E.164 para telefone
+- ✅ Pelo menos telefone OU nome deve estar presente
+- ✅ Telefone único (se fornecido)
+- ✅ Email válido (se fornecido)
+- ✅ CPF no formato correto (se fornecido)
+- ✅ Data de nascimento no formato DD/MM/YYYY (se fornecido)
+- ✅ Duplicatas são removidas automaticamente
+- ✅ Valores `***` e `S/N` são ignorados
 
 ---
 
@@ -220,6 +252,11 @@ phone,name,cidade,cargo,empresa
 3. **Já Cadastrados**: Contatos já existentes são ignorados (não geram erro)
 4. **Case-Insensitive**: Nomes de colunas não diferenciam maiúsculas/minúsculas
 5. **Primeira Planilha**: No Excel, apenas a primeira planilha é processada
+6. **Campos Opcionais**: Todos os campos são opcionais, exceto que pelo menos telefone OU nome deve estar presente
+7. **Valores Ausentes**: `***`, `S/N` e campos vazios são automaticamente ignorados
+8. **Endereço vs Rua**: Se ambos existirem, `endereco` tem prioridade sobre `rua`
+9. **CPF**: Armazenado apenas com números (sem formatação)
+10. **Data**: Convertida automaticamente para formato ISO (YYYY-MM-DD)
 
 ---
 
@@ -239,11 +276,16 @@ Ambos os métodos estão disponíveis e funcionam da mesma forma!
 - [x] Suporte a Excel (.xlsx, .xls)
 - [x] Suporte a CSV
 - [x] Normalização automática de telefone
+- [x] Normalização de CPF
+- [x] Conversão de data de nascimento
 - [x] Validação de formato
 - [x] Validação de tamanho (10MB)
 - [x] Remoção de duplicatas
-- [x] Metadata customizada
+- [x] Campos opcionais (telefone, nome, CPF, nascimento, endereço, lote)
+- [x] Ignorar valores `***` e `S/N`
+- [x] Suporte a campos de endereço (bairro, rua, endereço, número, cidade)
+- [x] Suporte a CPF e data de nascimento
+- [x] Suporte a lote
 - [x] Relatório detalhado de erros
 - [x] Limpeza automática de arquivos temporários
 - [x] Processamento em batch
-

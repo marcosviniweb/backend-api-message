@@ -40,7 +40,6 @@ export const multerOptions = {
   storage,
   fileFilter,
   limits: {
-    fileSize: 10 * 1024 * 1024, // 10MB
+    fileSize: 50 * 1024 * 1024, // 50MB (aumentado para suportar grandes planilhas)
   },
 };
-

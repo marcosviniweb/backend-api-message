@@ -21,7 +21,10 @@
     "db:migrate": "npx prisma migrate dev",
     "db:push": "npx prisma db push",
     "db:seed": "npx ts-node prisma/seed/seed.ts",
-    "db:studio": "npx prisma studio"
+    "db:studio": "npx prisma studio",
+    "db:check-contacts": "npx ts-node prisma/scripts/check-contacts.ts",
+    "db:migrate-contacts": "npx ts-node prisma/scripts/migrate-contacts-metadata.ts",
+    "db:clean-headers": "npx ts-node prisma/scripts/clean-header-contacts.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed/seed.ts"
